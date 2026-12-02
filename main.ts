@@ -15,7 +15,7 @@ const PHASE2_MOVES = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16];
 const PHASE2_INDEX = new Int8Array(18).fill(-1);
 for (let i = 0; i < PHASE2_MOVES.length; i++) PHASE2_INDEX[PHASE2_MOVES[i]] = i;
 const PHASE1_DEPTH = 12;
-const PER_CUBE_NODES = 1_000_000;
+const PER_CUBE_NODES = 700_000;
 
 const key = (p, n) => `${p[0]},${p[1]},${p[2]}:${n[0]},${n[1]},${n[2]}`;
 const normalOf = face => FACE_NORMALS[FACES.indexOf(face)];
@@ -287,7 +287,7 @@ const phase2Next = Array.from({ length: 7 }, (_, last) => PHASE2_MOVES.filter(m 
   return last === 6 || (f !== last && f !== last - 3);
 }));
 
-function solveCube(facelets) {
+function solveCube(facelets, maxLength = 22) {
   const root = decode(facelets);
   const twist0 = twistValue(root.co), flip0 = flipValue(root.eo);
   let sliceMask = 0;
@@ -351,8 +351,8 @@ function solveCube(facelets) {
     return false;
   }
 
-  for (let d1 = h0; d1 <= PHASE1_DEPTH && !stopped && !answer; d1++) {
-    phase1(0, d1, twist0, flip0, slice0, 6, d1, 22 - d1);
+  for (let d1 = h0; d1 <= Math.min(PHASE1_DEPTH, maxLength) && !stopped && !answer; d1++) {
+    phase1(0, d1, twist0, flip0, slice0, 6, d1, maxLength - d1);
   }
   if (!answer) return '';
 
@@ -371,14 +371,15 @@ function solveCube(facelets) {
 }
 
 function solveViews(facelets) {
-  let best = '', bestLength = Infinity;
+  if (!/^[URFDLB]{54}$/.test(facelets)) throw new Error('cube must contain exactly 54 valid facelets');
+  let best = '', bestLength = 23;
   for (const view of AXIS_VIEWS) {
-    const candidate = mapSolution(solveCube(rotateFacelets(facelets, view)), view.inverseFaceMap);
+    const candidate = mapSolution(solveCube(rotateFacelets(facelets, view), bestLength - 1), view.inverseFaceMap);
     if (candidate && candidate.split(' ').length < bestLength) { best = candidate; bestLength = candidate.split(' ').length; }
   }
   const inverse = inverseFacelets(facelets);
   for (const view of AXIS_VIEWS) {
-    const candidate = invertSolution(mapSolution(solveCube(rotateFacelets(inverse, view)), view.inverseFaceMap));
+    const candidate = invertSolution(mapSolution(solveCube(rotateFacelets(inverse, view), bestLength - 1), view.inverseFaceMap));
     if (candidate && candidate.split(' ').length < bestLength) { best = candidate; bestLength = candidate.split(' ').length; }
   }
   return best;
